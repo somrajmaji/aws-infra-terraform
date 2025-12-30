@@ -188,6 +188,158 @@ func TestEC2InstanceConfiguration(t *testing.T) {
 	assert.NotNil(t, ec2Resource.AttributeValues["vpc_security_group_ids"], "EC2 instance should have security groups")
 }
 
+// TestVPCTags tests that the VPC resource has the correct tags applied
+func TestVPCTags(t *testing.T) {
+	t.Parallel()
+
+	terraformOptions := &terraform.Options{
+		TerraformDir: "../",
+		Vars: map[string]interface{}{
+			"vpc_cidr":      "10.0.0.0/16",
+			"public_subnet": "10.0.1.0/24",
+			"my-ip":         "49.37.9.67/32",
+			"instance_type": "t3.micro",
+		},
+	}
+
+	defer terraform.Destroy(t, terraformOptions)
+	terraform.InitAndPlan(t, terraformOptions)
+
+	plan := terraform.InitAndPlanAndShowWithStruct(t, terraformOptions)
+
+	// Find the VPC resource in the plan
+	vpcResource := plan.ResourcePlannedValuesMap["aws_vpc.terraform-cli"]
+	assert.NotNil(t, vpcResource, "VPC should be present in the plan")
+
+	// Assert VPC has the correct tags
+	tags := vpcResource.AttributeValues["tags"].(map[string]interface{})
+	assert.Equal(t, "terraform-cli-vpc", tags["Name"], "VPC should have the correct Name tag")
+}
+
+// TestEC2KeyName tests that the EC2 instance is configured with the correct key_name from the variable
+func TestEC2KeyName(t *testing.T) {
+	t.Parallel()
+
+	expectedKeyName := "test-key.pem"
+
+	terraformOptions := &terraform.Options{
+		TerraformDir: "../",
+		Vars: map[string]interface{}{
+			"vpc_cidr":      "10.0.0.0/16",
+			"public_subnet": "10.0.1.0/24",
+			"my-ip":         "49.37.9.67/32",
+			"instance_type": "t3.micro",
+			"key_name":      expectedKeyName,
+		},
+	}
+
+	defer terraform.Destroy(t, terraformOptions)
+	terraform.InitAndPlan(t, terraformOptions)
+
+	plan := terraform.InitAndPlanAndShowWithStruct(t, terraformOptions)
+
+	// Find the EC2 instance resource
+	ec2Resource := plan.ResourcePlannedValuesMap["aws_instance.terraform-cli-ec2"]
+	assert.NotNil(t, ec2Resource, "EC2 instance should be present in the plan")
+
+	// Assert key_name is correctly configured from variable
+	assert.Equal(t, expectedKeyName, ec2Resource.AttributeValues["key_name"], "EC2 instance should have the correct key_name")
+}
+
+// TestEC2SecurityGroupIDs tests that the EC2 instance's vpc_security_group_ids is correctly configured as a list
+func TestEC2SecurityGroupIDs(t *testing.T) {
+	t.Parallel()
+
+	terraformOptions := &terraform.Options{
+		TerraformDir: "../",
+		Vars: map[string]interface{}{
+			"vpc_cidr":      "10.0.0.0/16",
+			"public_subnet": "10.0.1.0/24",
+			"my-ip":         "49.37.9.67/32",
+			"instance_type": "t3.micro",
+		},
+	}
+
+	defer terraform.Destroy(t, terraformOptions)
+	terraform.InitAndPlan(t, terraformOptions)
+
+	plan := terraform.InitAndPlanAndShowWithStruct(t, terraformOptions)
+
+	// Find the EC2 instance resource
+	ec2Resource := plan.ResourcePlannedValuesMap["aws_instance.terraform-cli-ec2"]
+	assert.NotNil(t, ec2Resource, "EC2 instance should be present in the plan")
+
+	// Assert vpc_security_group_ids is configured as a list
+	securityGroupIDs := ec2Resource.AttributeValues["vpc_security_group_ids"]
+	assert.NotNil(t, securityGroupIDs, "vpc_security_group_ids should be present")
+
+	// Verify it's a list/slice
+	securityGroupIDsList, ok := securityGroupIDs.([]interface{})
+	assert.True(t, ok, "vpc_security_group_ids should be a list")
+	assert.Greater(t, len(securityGroupIDsList), 0, "vpc_security_group_ids should contain at least one security group")
+}
+
+// TestEC2IAMInstanceProfile tests that the EC2 instance's iam_instance_profile is correctly configured as a string
+func TestEC2IAMInstanceProfile(t *testing.T) {
+	t.Parallel()
+
+	terraformOptions := &terraform.Options{
+		TerraformDir: "../",
+		Vars: map[string]interface{}{
+			"vpc_cidr":      "10.0.0.0/16",
+			"public_subnet": "10.0.1.0/24",
+			"my-ip":         "49.37.9.67/32",
+			"instance_type": "t3.micro",
+		},
+	}
+
+	defer terraform.Destroy(t, terraformOptions)
+	terraform.InitAndPlan(t, terraformOptions)
+
+	plan := terraform.InitAndPlanAndShowWithStruct(t, terraformOptions)
+
+	// Find the EC2 instance resource
+	ec2Resource := plan.ResourcePlannedValuesMap["aws_instance.terraform-cli-ec2"]
+	assert.NotNil(t, ec2Resource, "EC2 instance should be present in the plan")
+
+	// Assert iam_instance_profile is configured as a string
+	iamProfile := ec2Resource.AttributeValues["iam_instance_profile"]
+	assert.NotNil(t, iamProfile, "iam_instance_profile should be present")
+
+	// Verify it's a string
+	_, ok := iamProfile.(string)
+	assert.True(t, ok, "iam_instance_profile should be a string reference")
+}
+
+// TestEC2PublicIPOutput tests that the ec2_public_ip output correctly references the EC2 instance
+func TestEC2PublicIPOutput(t *testing.T) {
+	t.Parallel()
+
+	terraformOptions := &terraform.Options{
+		TerraformDir: "../",
+		Vars: map[string]interface{}{
+			"vpc_cidr":      "10.0.0.0/16",
+			"public_subnet": "10.0.1.0/24",
+			"my-ip":         "49.37.9.67/32",
+			"instance_type": "t3.micro",
+		},
+	}
+
+	defer terraform.Destroy(t, terraformOptions)
+	terraform.InitAndPlan(t, terraformOptions)
+
+	plan := terraform.InitAndPlanAndShowWithStruct(t, terraformOptions)
+
+	// Find the output in the plan
+	outputs := plan.OutputChanges
+	assert.NotNil(t, outputs, "Outputs should be present in the plan")
+
+	// Assert ec2_public_ip output exists
+	ec2PublicIPOutput, exists := outputs["ec2_public_ip"]
+	assert.True(t, exists, "ec2_public_ip output should be defined")
+	assert.NotNil(t, ec2PublicIPOutput, "ec2_public_ip output should not be nil")
+}
+
 // TestFullInfrastructureIntegration is an integration test that validates the entire infrastructure
 func TestFullInfrastructureIntegration(t *testing.T) {
 	t.Parallel()

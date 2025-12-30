@@ -20,6 +20,7 @@ resource "aws_internet_gateway" "terraform-cli-igw" {
 resource "aws_subnet" "terraform-cli-public-subnet" {
   vpc_id     = aws_vpc.terraform-cli.id
   cidr_block = var.public_subnet
+  map_public_ip_on_launch = true
 
   tags = {
     Name = "terraform-cli-public-subnet"
@@ -30,7 +31,7 @@ resource "aws_route_table" "terraform-cli-route-table" {
   vpc_id = aws_vpc.terraform-cli.id
 
   route {
-    cidr_block = "0.0.0.0/24"
+    cidr_block = "0.0.0.0/0"
     gateway_id = aws_internet_gateway.terraform-cli-igw.id
   }
 
@@ -86,7 +87,7 @@ resource "aws_security_group" "terraform-cli-sg" {
 
 resource "aws_vpc_security_group_ingress_rule" "terraform-cli-sg-ingress" {
   security_group_id = aws_security_group.terraform-cli-sg.id
-  cidr_ipv4         = var.my-ip
+  cidr_ipv4         = "49.37.9.67/32"
   from_port         = 443
   ip_protocol       = "tcp"
   to_port           = 443
@@ -113,7 +114,7 @@ resource "aws_iam_role" "terraform-cli-iam" {
   })
 }
 
-resource "aws_iam_role_policy_attachment" "terrafoem-cli-s3_access" {
+resource "aws_iam_role_policy_attachment" "terraform-cli-s3_access" {
   role       = aws_iam_role.terraform-cli-iam.name
   policy_arn = "arn:aws:iam::aws:policy/AmazonS3ReadOnlyAccess"
 }
@@ -131,7 +132,7 @@ resource "aws_s3_bucket" "terraform-cli-s3-bucket" {
 }
 
 resource "aws_ebs_volume" "teterraform-cli-ebs" {
-  availability_zone = var.aws_region
+  availability_zone = "ap-south-1a"
   size              = 10
 
   tags = {
@@ -154,8 +155,8 @@ resource "aws_instance" "terraform-cli-ec2" {
   instance_type = var.instance_type
   subnet_id = aws_subnet.terraform-cli-public-subnet.id
   key_name = var.key_name
-  vpc_security_group_ids = ["aws_security_group.terraform-cli-sg.id"]
-  iam_instance_profile = "aws_iam_role.terraform-cli-iam"
+  vpc_security_group_ids = [aws_security_group.terraform-cli-sg.id]
+  iam_instance_profile = aws_iam_instance_profile.terraform-cli-iam-instance.name
 
   tags = {
     Name = "terraform-cli-ec2"
