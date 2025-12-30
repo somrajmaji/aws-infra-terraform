@@ -2,14 +2,15 @@ resource "aws_vpc" "terraform-cli" {
     cidr_block = var.vpc_cidr
     enable_dns_support = true
     enable_dns_hostnames = true
-}
 
-tags = {
-    Name = "terraform-cli-vpc"
+
+    tags = {
+      Name = "terraform-cli-vpc"
+    }    
 }
 
 resource "aws_internet_gateway" "terraform-cli-igw" {
-    vpc.id = aws_vpc.terraform-cli.id
+    vpc_id = aws_vpc.terraform-cli.id
 
   tags = {
     Name = "terraform-cli-igw"
@@ -152,9 +153,9 @@ resource "aws_instance" "terraform-cli-ec2" {
   ami           = data.aws_ami.amazon_linux.id
   instance_type = var.instance_type
   subnet_id = aws_subnet.terraform-cli-public-subnet.id
-  key_name =
-  vpc_security_group_ids = aws_security_group.terraform-cli-sg.id
-  iam_instance_profile = aws_iam_role.terraform-cli-iam
+  key_name = var.key_name
+  vpc_security_group_ids = ["aws_security_group.terraform-cli-sg.id"]
+  iam_instance_profile = "aws_iam_role.terraform-cli-iam"
 
   tags = {
     Name = "terraform-cli-ec2"
